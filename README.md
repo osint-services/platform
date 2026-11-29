@@ -26,9 +26,11 @@ Phone results can use this handoff only through an explicitly geolocated associa
 
 ## Desktop network access
 
-Compose publishes nginx on `127.0.0.1:80`. The desktop client and local processes can reach the API at `http://127.0.0.1`, including dataset read, import and delete operations.
+Compose publishes nginx on `127.0.0.1:80`. Whoisit gets the running proxy’s self-signed certificate and dynamically assigned loopback TLS port from local Docker. Its main process verifies that certificate on every credentialed connection. The gateway requires a desktop bearer token on application routes, including both map search paths. Exact health and readiness routes remain available for startup probes. The dataset, map, and phone servers listen only inside the proxy's network namespace.
 
-For remote deployments, place an authenticated TLS gateway in front of this listener, authorize dataset reads and mutations, and restrict direct access to the backing services. Merely publishing port 80 on all interfaces provides no access control.
+On first launch, Whoisit or `scripts/start.sh` generates separate desktop and phone service tokens and saves them in the owner's mode-600 Compose settings file. The gateway substitutes the service token only for an authenticated caller-name lookup and strips the desktop header on other upstream requests. The desktop token grants access to the installation's full dataset collection. Processes with access to that user's settings or Docker daemon are trusted.
+
+For a custom local client, send `Authorization: Bearer <DESKTOP_API_TOKEN>` to the loopback gateway. The standalone browser map requires an authenticated backend adapter to use this gateway. Keep operator tokens out of browser builds. For raw Compose startup, provision two distinct random tokens first (for example, generate each with `openssl rand -hex 32`).
 
 ## Desktop certificate inventory
 
@@ -68,6 +70,11 @@ python3 scripts/test_social_mapping_e2e.py
 
 | Variable | Required | Used by | Meaning |
 | --- | --- | --- | --- |
+| `DESKTOP_API_TOKEN` | Generated | Whoisit, proxy | Authorizes desktop API operations |
+| `PHONE_SEARCH_API_TOKEN` | Generated | proxy, phone_search | Authenticates the gateway to the caller-name service |
+| `PHONE_SEARCH_LOOKUP_COST_MICRO_USD` | For live lookup | phone_search | Upper bound for one attempt, based on account pricing |
+| `PHONE_SEARCH_DAILY_BUDGET_MICRO_USD` | For live lookup | phone_search | UTC daily spending cap in millionths of a dollar |
+| `PHONE_SEARCH_REQUESTS_PER_MINUTE` | No | phone_search | Rolling request limit, defaults to 10. Reservations persist in the phone quota volume |
 | `TWEEPY_BEARER_TOKEN` | No | `profile_search`, `social_mapping` | X API v2 bearer token; map searches degrade to datasets when absent |
 | `TWILIO_ACCOUNT_SID` | No | `phone_search` | Twilio account identifier |
 | `TWILIO_AUTH_TOKEN` | No | `phone_search` | Twilio API secret |

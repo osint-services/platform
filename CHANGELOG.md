@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.2.5]
+
+- Authenticate Whoisit data requests, including dataset imports, reads, deletes, and dataset-backed map searches.
+- Give the phone lookup service a separate credential and persist its rate and spending reservations across restarts.
+- Verify that upgrading from 1.2.4 preserves imported datasets, desktop settings, and the geocoder cache.
+
 ## [1.2.4]
 
 - Audit the desktop and standalone client lockfiles and scan the six bundled container images before publishing.

@@ -30,11 +30,17 @@ services:
       args:
         APP_DIR: phone_search
     environment:
+      - PHONE_SEARCH_API_TOKEN=${PHONE_SEARCH_API_TOKEN:-}
+      - PHONE_SEARCH_LOOKUP_COST_MICRO_USD=${PHONE_SEARCH_LOOKUP_COST_MICRO_USD:-}
+      - PHONE_SEARCH_DAILY_BUDGET_MICRO_USD=${PHONE_SEARCH_DAILY_BUDGET_MICRO_USD:-}
+      - PHONE_SEARCH_REQUESTS_PER_MINUTE=${PHONE_SEARCH_REQUESTS_PER_MINUTE:-10}
+      - PHONE_SEARCH_QUOTA_DB=/data/quota.sqlite3
       - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-}
       - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
-    command: uvicorn phone_search.server:app --host 0.0.0.0 --port 8000
-    networks:
-      - platform_net
+    volumes:
+      - phone_search_quota:/data
+    command: uvicorn phone_search.server:app --host 127.0.0.1 --port 8003
+    network_mode: service:proxy
 
   dataset_service:
     build:
@@ -45,16 +51,15 @@ services:
     environment:
       - DATASET_DB_PATH=/data/datasets.db
       - CERTIFICATE_INVENTORY_DOMAINS=${CERTIFICATE_INVENTORY_DOMAINS:-}
-    command: uvicorn dataset_service.server:app --host 0.0.0.0 --port 8000
+    command: uvicorn dataset_service.server:app --host 127.0.0.1 --port 8001
     volumes:
       - dataset_data:/data
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz')"]
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      - platform_net
+    network_mode: service:proxy
 
   social_mapping:
     build:
@@ -63,39 +68,36 @@ services:
       args:
         APP_DIR: social_mapping
     environment:
-      - DATASET_SERVICE_URL=http://dataset_service:8000
+      - DATASET_SERVICE_URL=http://127.0.0.1:8001
       - TWEEPY_BEARER_TOKEN=${TWEEPY_BEARER_TOKEN:-}
       - NOMINATIM_BASE_URL=${NOMINATIM_BASE_URL:-https://nominatim.openstreetmap.org}
       - NOMINATIM_USER_AGENT=${NOMINATIM_USER_AGENT:-social-mapping/1.0 (+https://github.com/osint-services/social_mapping)}
       - GEOCODER_CACHE_PATH=/data/geocoder-cache.db
       - GEOCODER_CACHE_DAYS=${GEOCODER_CACHE_DAYS:-30}
       - GEOCODER_MIN_INTERVAL_SECONDS=${GEOCODER_MIN_INTERVAL_SECONDS:-1}
-    command: uvicorn social_mapping.server:app --host 0.0.0.0 --port 8000
+    command: uvicorn social_mapping.server:app --host 127.0.0.1 --port 8002
     depends_on:
       dataset_service:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/map/readyz')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/map/readyz')"]
       interval: 10s
       timeout: 5s
       retries: 5
     volumes:
       - social_mapping_cache:/data
-    networks:
-      - platform_net
+    network_mode: service:proxy
 
   proxy:
     build:
       context: .
       dockerfile: Dockerfile.proxy
-    depends_on:
-      - profile_checker
-      - profile_search
-      - phone_search
-      - dataset_service
-      - social_mapping
+    environment:
+      - DESKTOP_API_TOKEN=${DESKTOP_API_TOKEN:-}
+      - PHONE_SEARCH_API_TOKEN=${PHONE_SEARCH_API_TOKEN:-}
     ports:
       - "127.0.0.1:80:80"
+      - "127.0.0.1::443"
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     networks:
@@ -108,3 +110,4 @@ networks:
 volumes:
   dataset_data:
   social_mapping_cache:
+  phone_search_quota:

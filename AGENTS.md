@@ -33,7 +33,7 @@ docker compose config --quiet
 Use a clean local Compose project for the credential-free London check. Start the services, wait for the map readiness request to succeed, then run the smoke script. It imports the synthetic fixture and checks the dataset-backed GeoJSON through nginx.
 
 ```sh
-docker compose up --build -d dataset_service social_mapping proxy
+./scripts/start.sh
 curl --fail --silent --show-error http://localhost/map/readyz
 python3 scripts/test_social_mapping_e2e.py
 ```

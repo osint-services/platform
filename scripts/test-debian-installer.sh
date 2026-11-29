@@ -8,7 +8,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 scratch=$(mktemp -d)
 export XDG_CONFIG_HOME="$scratch/config"
 export XDG_CACHE_HOME="$scratch/cache"
-unset TWEEPY_BEARER_TOKEN TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN
+unset DESKTOP_API_TOKEN PHONE_SEARCH_API_TOKEN TWEEPY_BEARER_TOKEN TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 
 app_pid=
@@ -47,7 +47,7 @@ launch_whoisit() {
 }
 
 if [[ "$mode" == upgrade ]]; then
-  previous=1.2.3
+  previous=1.2.4
   previous_package="whoisit_${previous}_amd64.deb"
   previous_release="https://github.com/osint-services/platform/releases/download/v$previous"
   curl -fsSL --retry 3 -o "$scratch/$previous_package" "$previous_release/$previous_package"
@@ -95,33 +95,42 @@ for service in dataset_service phone_search profile_checker profile_search socia
 done
 "${compose[@]}" exec -T proxy sh -eu -c '
   expat=$(apk info -v libexpat | sed "s/^libexpat-//")
+  xml=$(apk info -v libxml2 | sed "s/^libxml2-//")
+  test "$(apk version -t "$xml" 2.13.9-r5)" != "<"
   zlib=$(apk info -v zlib | sed "s/^zlib-//")
   test "$(apk version -t "$expat" 2.11.0-r0)" != "<"
   test "$(apk version -t "$zlib" 1.4-r0)" != "<"
 '
-test "$(curl -sS -o "$scratch/phone-response.json" -w '%{http_code}' \
+export DESKTOP_API_TOKEN
+DESKTOP_API_TOKEN=$(sed -n 's/^DESKTOP_API_TOKEN=//p' "$settings")
+(cd "$root" && python3 scripts/test_gateway_access.py)
+desktop_curl() {
+  curl --header @- "$@" <<< "Authorization: Bearer $DESKTOP_API_TOKEN"
+}
+test "$(desktop_curl -sS -o "$scratch/phone-response.json" -w '%{http_code}' \
   "$base/phone_search?phone_number=%2B12025550101")" = 503
 python3 -c 'import json, sys; assert json.load(sys.stdin)["detail"] == "Twilio Lookup is not configured."' \
   < "$scratch/phone-response.json"
 
-test "$(curl -sS -G -o "$scratch/map-response.json" -w '%{http_code}' \
+test "$(desktop_curl -sS -G -o "$scratch/map-response.json" -w '%{http_code}' \
   --data-urlencode 'place=London' --data-urlencode 'sources=unsupported' "$base/map/search")" = 422
 python3 -c 'import json, sys; assert json.load(sys.stdin)["detail"] == "unsupported sources: unsupported"' \
   < "$scratch/map-response.json"
 
 if [[ "$mode" == upgrade ]]; then
-  cmp "$settings" "$scratch/previous.env"
-  curl -fsS "$base/datasets" | cmp "$scratch/previous-datasets.json" -
+  grep -Fxf "$scratch/previous.env" "$settings" | cmp "$scratch/previous.env" -
+  desktop_curl -fsS "$base/datasets" | cmp "$scratch/previous-datasets.json" -
   test "$("${compose[@]}" exec -T social_mapping cat /data/installer-smoke)" = retained
-  curl -fsS "$base/datasets/certificate-inventory" | python3 -c \
+  desktop_curl -fsS "$base/datasets/certificate-inventory" | python3 -c \
     'import json, sys; assert json.load(sys.stdin)["domains"] == ["example.test"]'
 else
   (cd "$root" && python3 scripts/test_social_mapping_e2e.py "$base")
-  python3 - "$base" <<'PYTHON'
+  PYTHONPATH="$root/scripts" python3 - "$base" <<'PYTHON'
 import json
 import sys
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from desktop_http import desktop_open as urlopen
 
 base = sys.argv[1]
 body = json.dumps({
