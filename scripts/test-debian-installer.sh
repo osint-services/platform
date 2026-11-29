@@ -47,7 +47,7 @@ launch_whoisit() {
 }
 
 if [[ "$mode" == upgrade ]]; then
-  previous=1.2.3
+  previous=1.2.4
   previous_package="whoisit_${previous}_amd64.deb"
   previous_release="https://github.com/osint-services/platform/releases/download/v$previous"
   curl -fsSL --retry 3 -o "$scratch/$previous_package" "$previous_release/$previous_package"
@@ -101,6 +101,7 @@ done
 '
 export DESKTOP_API_TOKEN
 DESKTOP_API_TOKEN=$(sed -n 's/^DESKTOP_API_TOKEN=//p' "$settings")
+(cd "$root" && python3 scripts/test_gateway_access.py)
 desktop_curl() {
   curl --header @- "$@" <<< "Authorization: Bearer $DESKTOP_API_TOKEN"
 }
