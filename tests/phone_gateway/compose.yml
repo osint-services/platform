@@ -1,0 +1,8 @@
+services:
+  proxy:
+    ports: !override
+      - "127.0.0.1::80"
+  phone_search:
+    volumes:
+      - ./tests/phone_gateway/mock_provider.py:/app/mock_provider.py:ro
+    command: uvicorn mock_provider:app --host 127.0.0.1 --port 8003

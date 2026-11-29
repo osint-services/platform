@@ -26,7 +26,7 @@ Phone results can use this handoff only through an explicitly geolocated associa
 
 ## Desktop network access
 
-Compose publishes nginx on `127.0.0.1:80`. Whoisit sends authenticated requests from its main process. The gateway requires a desktop bearer token on application routes, including both map search paths. Exact health and readiness routes remain available for startup probes. The dataset, map, and phone servers listen only inside the proxy's network namespace.
+Compose publishes nginx on `127.0.0.1:80`. Whoisit gets the running proxy’s self-signed certificate and dynamically assigned loopback TLS port from local Docker. Its main process verifies that certificate on every credentialed connection. The gateway requires a desktop bearer token on application routes, including both map search paths. Exact health and readiness routes remain available for startup probes. The dataset, map, and phone servers listen only inside the proxy's network namespace.
 
 On first launch, Whoisit or `scripts/start.sh` generates separate desktop and phone service tokens and saves them in the owner's mode-600 Compose settings file. The gateway substitutes the service token only for an authenticated caller-name lookup and strips the desktop header on other upstream requests. The desktop token grants access to the installation's full dataset collection. Processes with access to that user's settings or Docker daemon are trusted.
 

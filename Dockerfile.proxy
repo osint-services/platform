@@ -1,4 +1,4 @@
 FROM nginx:stable-alpine
 
-RUN apk upgrade --no-cache libexpat libxml2 zlib
+RUN apk add --no-cache openssl && apk upgrade --no-cache libexpat libxml2 zlib
 COPY scripts/configure-gateway.sh /docker-entrypoint.d/40-configure-gateway.sh

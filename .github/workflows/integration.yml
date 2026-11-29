@@ -68,6 +68,8 @@ jobs:
       - run: npm ci && npm test && npm run package
         working-directory: whoisit
       - run: python3 scripts/test_gateway_access.py
+      - name: Verify billable lookups through the desktop gateway
+        run: scripts/test_phone_gateway.sh
       - run: python3 scripts/test_social_mapping_e2e.py
       - if: always()
         run: docker compose down --volumes
