@@ -95,6 +95,8 @@ for service in dataset_service phone_search profile_checker profile_search socia
 done
 "${compose[@]}" exec -T proxy sh -eu -c '
   expat=$(apk info -v libexpat | sed "s/^libexpat-//")
+  xml=$(apk info -v libxml2 | sed "s/^libxml2-//")
+  test "$(apk version -t "$xml" 2.13.9-r5)" != "<"
   zlib=$(apk info -v zlib | sed "s/^zlib-//")
   test "$(apk version -t "$expat" 2.11.0-r0)" != "<"
   test "$(apk version -t "$zlib" 1.4-r0)" != "<"
