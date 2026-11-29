@@ -14,6 +14,10 @@ async function readStatus(debuggerUrl) {
             const issue = document.querySelector('[role=alert]')?.textContent;
             if (status !== 'Services online') return { status, issue };
             try {
+              if (window.electronAPI?.request) {
+                const {status: code, data} = await window.electronAPI.request('/datasets');
+                return { status, datasets: code === 200 && Array.isArray(data) };
+              }
               const response = await fetch('http://127.0.0.1:80/datasets');
               const datasets = response.ok && Array.isArray(await response.json());
               return { status, datasets };

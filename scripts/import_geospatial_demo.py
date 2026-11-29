@@ -6,12 +6,13 @@ import sys
 from urllib import error, request
 
 
+from desktop_http import desktop_open
+
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "examples" / "datasets" / "geospatial_entities.csv"
 
 
-def main() -> int:
-    base_url = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost").rstrip("/")
+def import_demo(base_url):
     with SAMPLE.open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
     payload = json.dumps(
@@ -28,9 +29,14 @@ def main() -> int:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
+    with desktop_open(import_request, timeout=20) as response:
+        return json.load(response)
+
+
+def main() -> int:
+    base_url = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost").rstrip("/")
     try:
-        with request.urlopen(import_request, timeout=20) as response:
-            result = json.load(response)
+        result = import_demo(base_url)
     except error.HTTPError as exc:
         print(exc.read().decode("utf-8"), file=sys.stderr)
         return 1

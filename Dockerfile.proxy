@@ -1,3 +1,4 @@
 FROM nginx:stable-alpine
 
 RUN apk upgrade --no-cache libexpat zlib
+COPY scripts/configure-gateway.sh /docker-entrypoint.d/40-configure-gateway.sh
