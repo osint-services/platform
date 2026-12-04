@@ -28,6 +28,8 @@ bundle=(docker compose --project-name platform --env-file /dev/null --file "$ass
 image_list=$("${bundle[@]}" config --images)
 mapfile -t images <<< "$image_list"
 docker image save "${images[@]}" | gzip -1 > "$assets/images.tar.gz"
+python3 scripts/render-installer-image-identities.py \
+  "$assets/images.tar.gz" "$assets/image-identities.json" "${images[@]}"
 
 # Build the pinned desktop in a temporary copy, with the platform release as its package version.
 mkdir "$stage/desktop"
@@ -40,7 +42,7 @@ git -C whoisit archive "$(git rev-parse HEAD:whoisit)" | tar -x -C "$stage/deskt
   WHOISIT_PLATFORM_RESOURCES="$assets" npm run make -- --platform linux --arch x64 --targets @electron-forge/maker-deb
   package="out/make/deb/x64/whoisit_${version}_amd64.deb"
   dpkg-deb --fsys-tarfile "$package" | tar --list --file - > "$stage/package-files"
-  for asset in compose.yaml nginx.conf images.tar.gz; do
+  for asset in compose.yaml nginx.conf images.tar.gz image-identities.json; do
     if ! grep -Fxq "./usr/lib/whoisit/resources/osint-platform/$asset" "$stage/package-files"; then
       echo "Whoisit did not package $asset. Check the pinned desktop revision." >&2
       exit 1

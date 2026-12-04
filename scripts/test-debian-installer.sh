@@ -47,7 +47,7 @@ launch_whoisit() {
 }
 
 if [[ "$mode" == upgrade ]]; then
-  previous=1.2.4
+  previous=1.2.5
   previous_package="whoisit_${previous}_amd64.deb"
   previous_release="https://github.com/osint-services/platform/releases/download/v$previous"
   curl -fsSL --retry 3 -o "$scratch/$previous_package" "$previous_release/$previous_package"
@@ -60,8 +60,11 @@ if [[ "$mode" == upgrade ]]; then
   printf 'CERTIFICATE_INVENTORY_DOMAINS=example.test\n' > "$scratch/previous.env"
   install -m 600 "$scratch/previous.env" "$settings"
   launch_whoisit
+  export DESKTOP_API_TOKEN
+  DESKTOP_API_TOKEN=$(sed -n 's/^DESKTOP_API_TOKEN=//p' "$settings")
   (cd "$root" && python3 scripts/test_social_mapping_e2e.py "$base")
-  curl -fsS "$base/datasets" > "$scratch/previous-datasets.json"
+  curl --header @- -fsS "$base/datasets" > "$scratch/previous-datasets.json" \
+    <<< "Authorization: Bearer $DESKTOP_API_TOKEN"
   "${compose[@]}" exec -T social_mapping sh -c 'printf retained > /data/installer-smoke'
   stop_whoisit
 elif [[ "$mode" != fresh ]]; then
@@ -77,8 +80,22 @@ fi
 sudo apt-get install -y "$package"
 test "$(dpkg-query -W -f='${Version}' whoisit)" = "$version"
 
-# Launch through the installed executable as a regular user and read its readiness indicator.
+# Observe the packaged client's TLS group without changing the release's group policy.
+python3 - "$assets/nginx.conf" "$scratch/nginx.conf" <<'PYTHON'
+from pathlib import Path
+import sys
+
+source, target = map(Path, sys.argv[1:])
+logging = '''http {
+    log_format installer_handshake "installer_tls protocol=$ssl_protocol group=$ssl_curve status=$status path=$uri";
+    access_log /dev/stdout installer_handshake;'''
+target.write_text(source.read_text().replace("http {", logging, 1))
+PYTHON
+sudo install -m 644 "$scratch/nginx.conf" "$assets/nginx.conf"
 launch_whoisit
+"${compose[@]}" logs --no-color proxy > "$scratch/proxy.log"
+grep -F 'installer_tls protocol=TLSv1.3 group=X25519MLKEM768 status=200 path=/datasets/schema/entity' \
+  "$scratch/proxy.log"
 
 test "$("${compose[@]}" port proxy 80)" = '127.0.0.1:80'
 test "$(stat -c %a "$settings")" = 600
@@ -87,6 +104,9 @@ docker image inspect "osint-services/dataset_service:$version" >/dev/null
 for service in dataset_service phone_search profile_checker profile_search social_mapping; do
   "${compose[@]}" exec -T "$service" sh -eu -c '
     dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" libzstd1)" ge 1.5.7+dfsg-1+deb13u1
+    for package in libssl3t64 openssl openssl-provider-legacy; do
+      dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" "$package")" ge 3.5.10-1~deb13u1
+    done
     for package in login.defs passwd; do
       dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" "$package")" ge 1:4.17.4-2+deb13u1
     done
@@ -94,12 +114,21 @@ for service in dataset_service phone_search profile_checker profile_search socia
   '
 done
 "${compose[@]}" exec -T proxy sh -eu -c '
-  expat=$(apk info -v libexpat | sed "s/^libexpat-//")
-  xml=$(apk info -v libxml2 | sed "s/^libxml2-//")
-  test "$(apk version -t "$xml" 2.13.9-r5)" != "<"
-  zlib=$(apk info -v zlib | sed "s/^zlib-//")
-  test "$(apk version -t "$expat" 2.11.0-r0)" != "<"
-  test "$(apk version -t "$zlib" 1.4-r0)" != "<"
+  installed=$(apk --no-network info -v)
+  check_version() {
+    version=$(printf "%s\n" "$installed" | awk -v prefix="$1-" "\$0 ~ \"^\" prefix \"[0-9]\" {print substr(\$0, length(prefix)+1)}")
+    test -n "$version"
+    test "$(apk version -t "$version" "$2")" != "<"
+  }
+  for package in busybox busybox-binsh ssl_client; do
+    check_version "$package" 1.37.0-r32
+  done
+  for package in libcrypto3 libssl3 openssl; do
+    check_version "$package" 3.5.10-r0
+  done
+  check_version libexpat 2.11.0-r0
+  check_version libxml2 2.13.9-r5
+  check_version zlib 1.4-r0
 '
 export DESKTOP_API_TOKEN
 DESKTOP_API_TOKEN=$(sed -n 's/^DESKTOP_API_TOKEN=//p' "$settings")
@@ -121,6 +150,14 @@ if [[ "$mode" == upgrade ]]; then
   grep -Fxf "$scratch/previous.env" "$settings" | cmp "$scratch/previous.env" -
   desktop_curl -fsS "$base/datasets" | cmp "$scratch/previous-datasets.json" -
   test "$("${compose[@]}" exec -T social_mapping cat /data/installer-smoke)" = retained
+  # Every candidate tag exists, but one points to an unrelated image.
+  stop_whoisit
+  proxy="osint-services/proxy:$version"
+  expected_proxy=$(docker image inspect --format '{{.Id}}' "$proxy")
+  docker tag "osint-services/dataset_service:$version" "$proxy"
+  launch_whoisit
+  test "$(docker image inspect --format '{{.Id}}' "$proxy")" = "$expected_proxy"
+  desktop_curl -fsS "$base/datasets" | cmp "$scratch/previous-datasets.json" -
   desktop_curl -fsS "$base/datasets/certificate-inventory" | python3 -c \
     'import json, sys; assert json.load(sys.stdin)["domains"] == ["example.test"]'
 else

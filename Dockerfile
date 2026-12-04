@@ -2,7 +2,8 @@
 FROM python:3.12-slim
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends --only-upgrade libzstd1 login.defs passwd && \
+    apt-get install -y --no-install-recommends --only-upgrade \
+        libssl3t64 libzstd1 login.defs openssl openssl-provider-legacy passwd && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies and set working directory
