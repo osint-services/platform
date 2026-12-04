@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
 
 - Document the [Quantum Horizon pilot](docs/quantum-horizon.md) and verify hybrid TLS 1.3 from the packaged desktop app to the local gateway during installer checks.
 - Verify bundled image identities before starting Compose, and reload the trusted package images when a local release tag points at another build.
-- Update the bundled Debian OpenSSL packages and Whoisit build dependencies. Keep FastAPI compatible with OpenTelemetry.
+- Update OpenSSL in the Debian backends and Alpine gateway, update the gateway's BusyBox packages, and Whoisit build dependencies. Keep FastAPI compatible with OpenTelemetry.
 - Test an in-place upgrade from 1.2.5 with the existing datasets, settings, and geocoder cache.
 
 ## [1.2.5]

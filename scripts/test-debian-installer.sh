@@ -114,6 +114,14 @@ for service in dataset_service phone_search profile_checker profile_search socia
   '
 done
 "${compose[@]}" exec -T proxy sh -eu -c '
+  for package in busybox busybox-binsh ssl_client; do
+    version=$(apk info -v "$package" | sed "s/^$package-//")
+    test "$(apk version -t "$version" 1.37.0-r32)" != "<"
+  done
+  for package in libcrypto3 libssl3 openssl; do
+    version=$(apk info -v "$package" | sed "s/^$package-//")
+    test "$(apk version -t "$version" 3.5.10-r0)" != "<"
+  done
   expat=$(apk info -v libexpat | sed "s/^libexpat-//")
   xml=$(apk info -v libxml2 | sed "s/^libxml2-//")
   test "$(apk version -t "$xml" 2.13.9-r5)" != "<"
