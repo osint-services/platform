@@ -107,4 +107,4 @@ Use the report to decide what you can say about a fresh Whoisit installation.
 - Identify one claim you would hold until you have more evidence. The report leaves upstream TLS negotiation, deployed backup recovery, and detached signing adoption unresolved.
 - Identify the next action and owner for the concern you picked. For example, Platform and Whoisit maintainers own the compatibility check before changing the gateway's default requirement.
 
-The internal walkthrough found that the first version made readers look across several sections to distinguish the release result from the benchmark. The prototype now includes direct evidence links and a separate uncertainty column. Use it for internal planning and defer standalone development pending operator feedback. [Operator review](https://github.com/osint-services/platform/issues/37)
+The internal walkthrough found that the first version made readers look across several sections to distinguish the release result from the benchmark. The prototype now includes direct evidence links and a separate uncertainty column. Use the report for internal planning. Standalone development is deferred.
