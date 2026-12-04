@@ -114,20 +114,21 @@ for service in dataset_service phone_search profile_checker profile_search socia
   '
 done
 "${compose[@]}" exec -T proxy sh -eu -c '
+  installed=$(apk --no-network info -v)
+  check_version() {
+    version=$(printf "%s\n" "$installed" | awk -v prefix="$1-" "\$0 ~ \"^\" prefix \"[0-9]\" {print substr(\$0, length(prefix)+1)}")
+    test -n "$version"
+    test "$(apk version -t "$version" "$2")" != "<"
+  }
   for package in busybox busybox-binsh ssl_client; do
-    version=$(apk info -v "$package" | sed "s/^$package-//")
-    test "$(apk version -t "$version" 1.37.0-r32)" != "<"
+    check_version "$package" 1.37.0-r32
   done
   for package in libcrypto3 libssl3 openssl; do
-    version=$(apk info -v "$package" | sed "s/^$package-//")
-    test "$(apk version -t "$version" 3.5.10-r0)" != "<"
+    check_version "$package" 3.5.10-r0
   done
-  expat=$(apk info -v libexpat | sed "s/^libexpat-//")
-  xml=$(apk info -v libxml2 | sed "s/^libxml2-//")
-  test "$(apk version -t "$xml" 2.13.9-r5)" != "<"
-  zlib=$(apk info -v zlib | sed "s/^zlib-//")
-  test "$(apk version -t "$expat" 2.11.0-r0)" != "<"
-  test "$(apk version -t "$zlib" 1.4-r0)" != "<"
+  check_version libexpat 2.11.0-r0
+  check_version libxml2 2.13.9-r5
+  check_version zlib 1.4-r0
 '
 export DESKTOP_API_TOKEN
 DESKTOP_API_TOKEN=$(sed -n 's/^DESKTOP_API_TOKEN=//p' "$settings")
