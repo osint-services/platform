@@ -1,6 +1,6 @@
 # Quantum Horizon staging readiness report
 
-Evidence date: December 4, 2026. Scope: Whoisit and the Platform v1.2.5 amd64 release. Project decisions are tracked in [Platform issue #32](https://github.com/osint-services/platform/issues/32).
+The December 4, 2026 pilot used Whoisit from Platform v1.2.5 on amd64. The subsequent v1.2.6 release checks confirmed the default key exchange on fresh installations and upgrades. Project decisions are tracked in [Platform issue #32](https://github.com/osint-services/platform/issues/32).
 
 ## Transport boundaries
 
@@ -63,6 +63,10 @@ The benchmark used fresh OpenSSL 4.0.3 processes with verified TLS 1.3 and no se
 
 The first attempt reused an unrelated local image under the expected release tag, which prevented the gateway from creating its certificate. The successful pilot used the archive's exact image manifests under disposable tags. [Whoisit installer follow-up](https://github.com/osint-services/whoisit/issues/16)
 
+## Platform v1.2.6 release confirmation
+
+The December 4 release workflow ran the installed Whoisit client on a fresh installation and on an upgrade from v1.2.5. Both startup schema requests returned HTTP 200 over TLS 1.3 with `X25519MLKEM768`. The release check observed the desktop-to-loopback-gateway connection. The latency and byte measurements above come from the v1.2.5 pilot. [Release workflow](https://github.com/osint-services/platform/actions/runs/47417167347) · [Installer](https://github.com/osint-services/platform/releases/tag/v1.2.6)
+
 ## Rollout decision
 
 Defer a production hybrid-required policy. Keep loopback isolation and certificate verification in place. Any policy change needs a test against the exact packaged client and gateway images across supported Debian and Ubuntu versions, plus a documented exception policy for clients without a common group. Monitor negotiated group, handshake failures, and readiness in a synthetic staging lane. Before rollback, preserve the previous package and verify that it can read the existing volumes. If readiness fails after a change, restore the previous TLS policy, recreate the proxy and dependent services without deleting volumes, then repeat the certificate and readiness checks.
@@ -73,7 +77,7 @@ The Debian release workflow publishes a SHA-256 checksum alongside the package. 
 
 With OpenSSL 4.0.3, disposable ML-DSA-65 and SLH-DSA-SHA2-128s keys both signed a synthetic release manifest consisting of the package digest. The signatures were 3,309 and 7,856 bytes respectively. Each verified using its own public key and rejected an altered manifest and a mismatched public key. The test exercises detached verification, independent of how apt handles repository metadata. ML-DSA is lattice-based and SLH-DSA is hash-based. These parameter sets have different security categories, so the size comparison applies only to the tested configurations. [NIST signature standards](https://csrc.nist.gov/projects/digital-signatures)
 
-Platform release engineering owns the next decision. Test signature verification on the oldest supported installer environment before requiring it. Use a versioned manifest identifying the package, release, architecture, checksum, algorithm, and key ID. Test distribution of pinned verification keys through a trusted channel, overlapping signatures during key rotation, replacement after key compromise, and continued verification of historical releases. Keep existing release verification while establishing the new trust path. [Signing follow-up](https://github.com/osint-services/platform/issues/15)
+Platform release engineering owns the next decision. Test signature verification on the oldest supported installer environment before requiring it. Use a versioned manifest identifying the package, release, architecture, checksum, algorithm, and key ID. Test distribution of pinned verification keys through a trusted channel, overlapping signatures during key rotation, replacement after key compromise, and continued verification of historical releases. Keep existing release verification while establishing the new trust path. [Signing evaluation](https://github.com/osint-services/whoisit/issues/15)
 
 ## Stored data and recovery
 
@@ -85,11 +89,22 @@ Before relying on a backup, the data owner should record its confidentiality lif
 
 ## Readiness report prototype
 
-| Component | Supported or configured | Observed | Owner and next action |
-| --- | --- | --- | --- |
-| Whoisit to nginx | TLS group policy varies with the gateway configuration and runtime. | See the dated staging matrix above. | Whoisit and Platform maintainers. Repeat on supported Linux environments. |
-| Gateway certificate | P-256 ECDSA, pinned to the current local gateway by the client. | Certificate verification is required for successful packaged requests. | Platform. Track certificate authentication separately from ML-KEM key exchange. |
-| Package signing | Candidate detached ML-DSA and SLH-DSA signatures tested with OpenSSL. | Released installer provides a checksum. | Platform release maintainers. Verify installer compatibility and trust rotation. |
-| Stored data | Volume retention and backup keys depend on host and operator policy. | Synthetic recovery verified. Deployed key custody and recovery times remain unknown. | Data owner. Document policy and test deployed recovery. |
+This example uses synthetic Platform test evidence from December 4, 2026. A future report should keep the evidence source and observation date on each record so readers can tell which environment a result covers.
 
-Use the prototype for internal planning. A standalone offering depends on feedback from prospective users about what decisions the report helps them make. [Reporting follow-up](https://github.com/osint-services/platform/issues/37)
+| Component | Supported or configured | Observed | Remaining uncertainty | Owner and next action |
+| --- | --- | --- | --- | --- |
+| Whoisit to nginx | The packaged client uses the gateway's runtime defaults for TLS. The hybrid group combines X25519 with ML-KEM-768, specified in [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final). | v1.2.6 fresh install and upgrade both negotiated `X25519MLKEM768` over TLS 1.3 and returned HTTP 200. [Release workflow](https://github.com/osint-services/platform/actions/runs/47417167347) | Compatibility under a hybrid-only policy across supported Linux environments. | Whoisit and Platform maintainers. Test compatibility before changing policy. |
+| Gateway certificate | The packaged client verifies the proxy's P-256 ECDSA certificate and loopback address. | The pilot rejected a certificate from a previous container and an incorrect IP identity. [Staging results](#staging-results) | A future certificate signing migration has its own compatibility needs. | Platform maintainers. Track certificate authentication independently of key exchange. |
+| Provider connections | Services open separate connections to their providers. | The pilot inspected configuration and used no live provider calls. [Transport boundaries](#transport-boundaries) | The providers' negotiated groups and retention behavior. | Service maintainers. Verify provider requirements before making claims about those connections. |
+| Package signing | Candidate detached ML-DSA and SLH-DSA verification was tested with OpenSSL. | The released installer has a SHA-256 checksum. A synthetic manifest was signed and checked separately. [Signing trial](#release-artifact-signing) | Verifier coverage on supported distributions, key distribution, and rotation. | Platform release maintainers. Validate the trust path before requiring detached verification. |
+| Stored data | Volume retention and backup keys depend on host and operator policy. | A synthetic SQLite backup restored after a key rotation trial. [Restore trial](#stored-data-and-recovery) | Deployed key custody, retention, and recovery time. | Deployment operator. Record the policy and exercise a restore. |
+
+### Operator walkthrough
+
+Use the report to decide what you can say about a fresh Whoisit installation.
+
+- Write down which connection used hybrid TLS and give the evidence source. The release workflow records the desktop-to-local-gateway connection. CT records can supply certificate provenance and dates, while the negotiated group comes from the connection itself.
+- Identify one claim you would hold until you have more evidence. The report leaves upstream TLS negotiation, deployed backup recovery, and detached signing adoption unresolved.
+- Identify the next action and owner for the concern you picked. For example, Platform and Whoisit maintainers own the compatibility check before changing the gateway's default requirement.
+
+The internal walkthrough found that the first version made readers look across several sections to distinguish the release result from the benchmark. The prototype now includes direct evidence links and a separate uncertainty column. Use the report for internal planning. Standalone development is deferred.
