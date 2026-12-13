@@ -372,3 +372,99 @@ def test_existing_database_receives_additive_geospatial_migration(tmp_path):
         profile_columns = {row[1] for row in connection.execute("PRAGMA table_info(profile_records)")}
     for columns in (entity_columns, profile_columns):
         assert {"latitude", "longitude", "location_accuracy", "location_source"} <= columns
+
+
+def import_profiles(client, rows, name="Mixed platforms"):
+    response = client.post(
+        "/datasets/import",
+        json={
+            "name": name,
+            "record_type": "profile",
+            "mapping": {"username": "handle", "platform": "network", "profile_url": "url"},
+            "rows": rows,
+        },
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_profile_platforms_are_normalized_and_filterable(tmp_path):
+    client = make_client(tmp_path)
+    import_profiles(client, [
+        {"handle": "shared_handle", "network": "Twitter"},
+        {"handle": "shared_handle", "network": "", "url": "https://www.instagram.com/shared_handle/"},
+        {"handle": "shared_handle", "network": "Example Network"},
+        {"handle": "", "network": "", "url": "https://mobile.twitter.com/url_only"},
+        {"handle": "shared_handle", "network": "", "url": "https://unknown.example/shared_handle"},
+    ])
+
+    records = client.get(
+        "/datasets/search/profiles", params={"query": "shared_handle"}
+    ).json()["records"]
+    assert sorted((record["platform"], record["platform_id"] or "") for record in records) == [
+        ("Example Network", "example-network"),
+        ("Imported", ""),
+        ("Imported", "instagram"),
+        ("Twitter", "x"),
+    ]
+
+    url_only = client.get("/datasets/search/profiles", params={"query": "url_only"}).json()["records"]
+    assert url_only[0]["platform_id"] == "x"
+
+    for platform, expected in (("instagram", "instagram"), ("X", "x"), ("twitter", "x")):
+        response = client.get(
+            "/datasets/search/profiles", params={"query": "shared_handle", "platform": platform}
+        ).json()
+        assert response["platform"] == expected
+        assert [record["platform_id"] for record in response["records"]] == [expected]
+
+    fuzzy = client.get(
+        "/datasets/search/profiles",
+        params={"query": "shared", "fuzzy": "true", "platform": "example network"},
+    ).json()["records"]
+    assert [record["platform"] for record in fuzzy] == ["Example Network"]
+
+    nothing = client.get(
+        "/datasets/search/profiles", params={"query": "shared_handle", "platform": "imported"}
+    ).json()
+    assert nothing["platform"] is None
+    assert nothing["records"] == []
+
+
+def test_entity_profiles_carry_platform_ids(tmp_path):
+    client = make_client(tmp_path)
+    response = client.post(
+        "/datasets/import",
+        json={
+            "name": "Entities",
+            "record_type": "entity",
+            "mapping": {"username": "handle", "platform": "network"},
+            "rows": [{"handle": "entity_handle", "network": "IG", "display_name": "Entity"}],
+        },
+    )
+    assert response.status_code == 201
+    record = client.get(
+        "/datasets/search/profiles", params={"query": "entity_handle", "platform": "instagram"}
+    ).json()["records"][0]
+    assert record["platform"] == "IG"
+    assert record["platform_id"] == "instagram"
+    assert record["entity"]["profiles"][0]["platform_id"] == "instagram"
+
+
+def test_existing_profiles_receive_platform_ids_on_upgrade(tmp_path):
+    database = tmp_path / "existing.db"
+    client = TestClient(create_app(database))
+    import_profiles(client, [
+        {"handle": "old_x", "network": "twitter.com"},
+        {"handle": "old_ig", "network": "Imported", "url": "https://instagram.com/old_ig"},
+    ])
+    with sqlite3.connect(database) as connection:
+        connection.execute("DROP INDEX idx_profile_platform")
+        connection.execute("ALTER TABLE profile_records DROP COLUMN platform_id")
+
+    upgraded = TestClient(create_app(database))
+    for query, expected in (("old_x", "x"), ("old_ig", "instagram")):
+        records = upgraded.get(
+            "/datasets/search/profiles", params={"query": query, "platform": expected}
+        ).json()["records"]
+        assert [record["platform_id"] for record in records] == [expected]

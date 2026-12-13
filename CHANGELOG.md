@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Normalize imported profile platforms to stable platform ids, such as `x` for `Twitter` or a `twitter.com` URL, and filter dataset profile searches by platform. Existing profile records receive platform ids on upgrade, and the imported platform label is kept.
+
 ## [1.2.6]
 
 - Document the [Quantum Horizon pilot](docs/quantum-horizon.md) and verify hybrid TLS 1.3 from the packaged desktop app to the local gateway during installer checks.

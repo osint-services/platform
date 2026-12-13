@@ -95,12 +95,15 @@ Do not commit `.env`. Imported datasets may contain sensitive or licensed inform
 | `GET /phone_search?phone_number=...` | Retrieve live caller-name metadata |
 | `GET /datasets` | List imported datasets |
 | `POST /datasets/import` | Import sparse entities, profiles, or phone records |
+| `GET /datasets/search/profiles?query=...&platform=...` | Search imported profiles by username, optionally on one platform |
 | `GET /datasets/search/geo` | Radius-search only records with explicit coordinate pairs |
 | `GET /map/search` | Return combined GeoJSON for a place or coordinate origin |
 | `GET /map/healthz` | Map process liveness |
 | `GET /map/readyz` | Map cache and configuration readiness |
 
 Dataset imports accept nullable `latitude`, `longitude`, `location_accuracy`, and `location_source` fields. Latitude and longitude must be supplied as a valid pair. The migration is additive for existing SQLite databases. Free-text record locations are not geocoded into evidence coordinates. Associated phone records can appear in marker details but never produce or imply phone/device locations.
+
+Imported profiles keep their `platform` label as imported and gain a `platform_id`. Known platforms map to the ids that live profile lookups use, such as `x` for `X`, `Twitter` or a `twitter.com` profile URL, and `instagram` for `IG` or an `instagram.com` URL. When the label is empty or unknown, a known profile URL host decides. Other labels become a lowercase slug, such as `example-network`, and rows with neither have no id. The `platform` filter on profile search accepts an id or a known name. Existing databases receive platform ids on upgrade.
 
 `/search/tweets?city=&distance=` remains a deprecated compatibility alias until the next major Social Mapping release.
 

@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from .models import DatasetImportRequest, DatasetImportResult, RejectedRow
+from .platforms import normalize_platform, platform_from_label
 
 
 PROFILE_FIELDS = (
@@ -264,6 +265,7 @@ class DatasetRepository:
             else:
                 connection.executescript(SCHEMA_SQL)
             self.ensure_geospatial_columns(connection)
+            self.ensure_platform_ids(connection)
 
     @staticmethod
     def ensure_geospatial_columns(connection: sqlite3.Connection) -> None:
@@ -279,6 +281,19 @@ class DatasetRepository:
                     connection.execute(f"ALTER TABLE {table} ADD COLUMN {name} {column_type}")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_entity_coordinates ON entities(latitude, longitude)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_profile_coordinates ON profile_records(latitude, longitude)")
+
+    @staticmethod
+    def ensure_platform_ids(connection: sqlite3.Connection) -> None:
+        """Add the normalized platform_id column and fill it for existing rows."""
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(profile_records)")}
+        if "platform_id" not in columns:
+            connection.execute("ALTER TABLE profile_records ADD COLUMN platform_id TEXT")
+            rows = connection.execute("SELECT id, platform, profile_url FROM profile_records").fetchall()
+            connection.executemany(
+                "UPDATE profile_records SET platform_id = ? WHERE id = ?",
+                [(normalize_platform(row["platform"], row["profile_url"]), row["id"]) for row in rows],
+            )
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_profile_platform ON profile_records(platform_id)")
 
     @staticmethod
     def migrate_legacy_schema(connection: sqlite3.Connection) -> None:
@@ -409,14 +424,14 @@ class DatasetRepository:
                 connection.executemany(
                     """
                     INSERT INTO profile_records (
-                        id, dataset_id, entity_id, platform, username, username_normalized,
+                        id, dataset_id, entity_id, platform, platform_id, username, username_normalized,
                         profile_url, display_name, bio, location, website, verified,
                         protected, created_at, profile_image_url, profile_banner_url,
                         followers_count, following_count, post_count, listed_count,
                         like_count, media_count, observed_at, confidence, source,
                         latitude, longitude, location_accuracy, location_source, raw_json
                     ) VALUES (
-                        :id, :dataset_id, :entity_id, :platform, :username, :username_normalized,
+                        :id, :dataset_id, :entity_id, :platform, :platform_id, :username, :username_normalized,
                         :profile_url, :display_name, :bio, :location, :website, :verified,
                         :protected, :created_at, :profile_image_url, :profile_banner_url,
                         :followers_count, :following_count, :post_count, :listed_count,
@@ -520,6 +535,7 @@ class DatasetRepository:
         return {
             "id": str(uuid4()),
             "platform": clean_text(values["platform"]) or "Imported",
+            "platform_id": normalize_platform(values["platform"], values["profile_url"]),
             "username": username.lstrip("@"),
             "username_normalized": username_normalized,
             "profile_url": clean_text(values["profile_url"]),
@@ -583,37 +599,50 @@ class DatasetRepository:
             )
         return cursor.rowcount > 0
 
-    def search_profiles(self, query: str, fuzzy: bool = False) -> list[dict[str, Any]]:
+    def search_profiles(
+        self, query: str, fuzzy: bool = False, platform: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Search imported profiles by username, optionally on one platform.
+
+        ``platform`` accepts a platform id or a known name such as ``Twitter``.
+        """
         normalized = normalize_username(query)
         if not normalized:
             return []
+        platform_id = platform_from_label(platform) if platform is not None else None
+        if platform is not None and platform_id is None:
+            return []
+        platform_filter = "AND platform_id = ?" if platform_id else ""
+        platform_params = (platform_id,) if platform_id else ()
         with self.connect() as connection:
             if fuzzy:
                 pattern = f"%{normalized}%"
                 rows = connection.execute(
-                    """
+                    f"""
                     SELECT profile_records.*, datasets.name AS dataset_name
                     FROM profile_records
                     JOIN datasets ON datasets.id = profile_records.dataset_id
-                    WHERE username_normalized LIKE ?
+                    WHERE (username_normalized LIKE ?
                        OR LOWER(COALESCE(display_name, '')) LIKE ?
-                       OR LOWER(COALESCE(profile_url, '')) LIKE ?
+                       OR LOWER(COALESCE(profile_url, '')) LIKE ?)
+                    {platform_filter}
                     ORDER BY confidence DESC, observed_at DESC
                     LIMIT 100
                     """,
-                    (pattern, pattern, pattern),
+                    (pattern, pattern, pattern, *platform_params),
                 ).fetchall()
             else:
                 rows = connection.execute(
-                    """
+                    f"""
                     SELECT profile_records.*, datasets.name AS dataset_name
                     FROM profile_records
                     JOIN datasets ON datasets.id = profile_records.dataset_id
                     WHERE username_normalized = ?
+                    {platform_filter}
                     ORDER BY confidence DESC, observed_at DESC
                     LIMIT 100
                     """,
-                    (normalized,),
+                    (normalized, *platform_params),
                 ).fetchall()
             records = []
             for row in rows:
@@ -744,6 +773,7 @@ class DatasetRepository:
                             {
                                 "id": row["id"],
                                 "platform": row["platform"],
+                                "platform_id": row["platform_id"],
                                 "username": row["username"],
                                 "profile_uri": row["profile_url"],
                             }
@@ -839,7 +869,7 @@ class DatasetRepository:
             return None
         profiles = connection.execute(
             """
-            SELECT id, platform, username, profile_url
+            SELECT id, platform, platform_id, username, profile_url
             FROM profile_records
             WHERE entity_id = ?
             ORDER BY platform, username
@@ -869,6 +899,7 @@ class DatasetRepository:
                 {
                     "id": row["id"],
                     "platform": row["platform"],
+                    "platform_id": row["platform_id"],
                     "username": row["username"],
                     "profile_uri": row["profile_url"],
                 }
@@ -925,6 +956,7 @@ class DatasetRepository:
             "observed_at": row["observed_at"],
             "confidence": row["confidence"],
             "platform": row["platform"],
+            "platform_id": row["platform_id"],
             "username": row["username"],
             "profile_uri": row["profile_url"],
             "name": row["display_name"],
