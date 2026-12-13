@@ -19,6 +19,9 @@ services:
         APP_DIR: profile_search
     environment:
       - TWEEPY_BEARER_TOKEN=${TWEEPY_BEARER_TOKEN:-}
+      - INSTAGRAM_ACCESS_TOKEN=${INSTAGRAM_ACCESS_TOKEN:-}
+      - INSTAGRAM_BUSINESS_ACCOUNT_ID=${INSTAGRAM_BUSINESS_ACCOUNT_ID:-}
+      - INSTAGRAM_GRAPH_API_VERSION=${INSTAGRAM_GRAPH_API_VERSION:-}
     command: uvicorn profile_search.server:app --host 0.0.0.0 --port 8000
     networks:
       - platform_net
