@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Update glibc (`libc6`, `libc-bin`) in the Debian backend images for CVE-2026-136270.
 - Normalize imported profile platforms to stable platform ids, such as `x` for `Twitter` or a `twitter.com` URL, and filter dataset profile searches by platform. Existing profile records receive platform ids on upgrade, and the imported platform label is kept.
 
 ## [1.2.6]
