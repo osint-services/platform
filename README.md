@@ -79,6 +79,7 @@ python3 scripts/test_social_mapping_e2e.py
 | `INSTAGRAM_ACCESS_TOKEN` | No | `profile_search` | Access token for your own Instagram professional account, used for Instagram Graph API business discovery |
 | `INSTAGRAM_BUSINESS_ACCOUNT_ID` | No | `profile_search` | Numeric ID of that professional account; Instagram lookups need both values |
 | `INSTAGRAM_GRAPH_API_VERSION` | No | `profile_search` | Graph API version for Instagram lookups; defaults to `v23.0` |
+| `INSTAGRAM_APP_SECRET` | No | `profile_search` | Secret of the Meta app that issued the token. When set, Instagram requests carry `appsecret_proof`; required if the app has "Require App Secret" turned on |
 | `TWILIO_ACCOUNT_SID` | No | `phone_search` | Twilio account identifier |
 | `TWILIO_AUTH_TOKEN` | No | `phone_search` | Twilio API secret |
 | `DATASET_DB_PATH` | No | `dataset_service` | Compose uses `/data/datasets.db` in persistent storage |

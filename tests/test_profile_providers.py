@@ -24,6 +24,7 @@ PROVIDER_ENV = (
     "INSTAGRAM_ACCESS_TOKEN",
     "INSTAGRAM_BUSINESS_ACCOUNT_ID",
     "INSTAGRAM_GRAPH_API_VERSION",
+    "INSTAGRAM_APP_SECRET",
 )
 X_PROFILE = {"data": {"id": "100", "name": "Shared Handle", "username": "shared_handle"}}
 INSTAGRAM_PROFILE = {"business_discovery": {
@@ -158,5 +159,10 @@ def test_dataset_and_live_results_can_be_matched_by_platform(profile_app, monkey
 def test_compose_passes_instagram_settings_to_profile_search():
     compose = (ROOT / "docker-compose.yml").read_text()
     profile_search = compose.split("\n  profile_search:\n", 1)[1].split("\n  phone_search:\n", 1)[0]
-    for name in ("INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_BUSINESS_ACCOUNT_ID", "INSTAGRAM_GRAPH_API_VERSION"):
+    for name in (
+        "INSTAGRAM_ACCESS_TOKEN",
+        "INSTAGRAM_BUSINESS_ACCOUNT_ID",
+        "INSTAGRAM_GRAPH_API_VERSION",
+        "INSTAGRAM_APP_SECRET",
+    ):
         assert f"- {name}=${{{name}:-}}" in profile_search
