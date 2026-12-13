@@ -14,6 +14,7 @@ from .models import (
     FieldDefinition,
     RecordType,
 )
+from .platforms import platform_from_label
 from .repository import DatasetRepository
 
 
@@ -211,11 +212,15 @@ def create_app(database_path: str | Path | None = None) -> FastAPI:
     def search_profiles(
         query: str = Query(min_length=1),
         fuzzy: bool = False,
+        platform: str | None = Query(default=None, min_length=1, max_length=64),
     ) -> dict:
-        return {
+        response = {
             "query": query,
-            "records": repository.search_profiles(query, fuzzy=fuzzy),
+            "records": repository.search_profiles(query, fuzzy=fuzzy, platform=platform),
         }
+        if platform is not None:
+            response["platform"] = platform_from_label(platform)
+        return response
 
     @app.get("/datasets/search/phones")
     def search_phones(phone_number: str = Query(min_length=1)) -> dict:

@@ -107,6 +107,9 @@ for service in dataset_service phone_search profile_checker profile_search socia
     for package in libssl3t64 openssl openssl-provider-legacy; do
       dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" "$package")" ge 3.5.10-1~deb13u1
     done
+    for package in libc-bin libc6; do
+      dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" "$package")" ge 2.41-12+deb13u6
+    done
     for package in login.defs passwd; do
       dpkg --compare-versions "$(dpkg-query -W -f="\${Version}" "$package")" ge 1:4.17.4-2+deb13u1
     done
