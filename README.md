@@ -14,7 +14,7 @@ whoisit desktop app and standalone Social Mapping client
                             v
                          nginx :80
   |-- /scan/*          -> profile_checker  (public username availability)
-  |-- /focus*          -> profile_search   (X profile metadata)
+  |-- /focus*          -> profile_search   (X and Instagram profile metadata)
   |-- /phone_search*   -> phone_search     (caller-name data)
   |-- /datasets*       -> dataset_service  (SQLite imports and geo search)
   `-- /map/*           -> social_mapping   (GeoJSON aggregation, X posts, origin geocoding)
@@ -76,6 +76,9 @@ python3 scripts/test_social_mapping_e2e.py
 | `PHONE_SEARCH_DAILY_BUDGET_MICRO_USD` | For live lookup | phone_search | UTC daily spending cap in millionths of a dollar |
 | `PHONE_SEARCH_REQUESTS_PER_MINUTE` | No | phone_search | Rolling request limit, defaults to 10. Reservations persist in the phone quota volume |
 | `TWEEPY_BEARER_TOKEN` | No | `profile_search`, `social_mapping` | X API v2 bearer token; map searches degrade to datasets when absent |
+| `INSTAGRAM_ACCESS_TOKEN` | No | `profile_search` | Access token for your own Instagram professional account, used for Instagram Graph API business discovery |
+| `INSTAGRAM_BUSINESS_ACCOUNT_ID` | No | `profile_search` | Numeric ID of that professional account; Instagram lookups need both values |
+| `INSTAGRAM_GRAPH_API_VERSION` | No | `profile_search` | Graph API version for Instagram lookups; defaults to `v23.0` |
 | `TWILIO_ACCOUNT_SID` | No | `phone_search` | Twilio account identifier |
 | `TWILIO_AUTH_TOKEN` | No | `phone_search` | Twilio API secret |
 | `DATASET_DB_PATH` | No | `dataset_service` | Compose uses `/data/datasets.db` in persistent storage |
@@ -91,7 +94,8 @@ Do not commit `.env`. Imported datasets may contain sensitive or licensed inform
 | Route | Purpose |
 | --- | --- |
 | `GET /scan/{username}` | Check supported sites for a public username |
-| `GET /focus?url=https://x.com/{username}` | Retrieve expanded X profile metadata |
+| `GET /focus?url=...` | Retrieve a normalized public profile from the provider that serves the URL: X, or Instagram professional accounts |
+| `GET /focus/readyz` | Report each profile provider's configuration and hosts |
 | `GET /phone_search?phone_number=...` | Retrieve live caller-name metadata |
 | `GET /datasets` | List imported datasets |
 | `POST /datasets/import` | Import sparse entities, profiles, or phone records |
@@ -104,6 +108,8 @@ Do not commit `.env`. Imported datasets may contain sensitive or licensed inform
 Dataset imports accept nullable `latitude`, `longitude`, `location_accuracy`, and `location_source` fields. Latitude and longitude must be supplied as a valid pair. The migration is additive for existing SQLite databases. Free-text record locations are not geocoded into evidence coordinates. Associated phone records can appear in marker details but never produce or imply phone/device locations.
 
 Imported profiles keep their `platform` label as imported and gain a `platform_id`. Known platforms map to the ids that live profile lookups use, such as `x` for `X`, `Twitter` or a `twitter.com` profile URL, and `instagram` for `IG` or an `instagram.com` URL. When the label is empty or unknown, a known profile URL host decides. Other labels become a lowercase slug, such as `example-network`, and rows with neither have no id. The `platform` filter on profile search accepts an id or a known name. Existing databases receive platform ids on upgrade.
+
+Profile lookups follow the [social profile provider contract](https://github.com/osint-services/profile_search/blob/main/docs/provider-contract.md). Every provider returns the same record with a `platform` id and canonical `profile_url`, and those ids match the dataset `platform_id` values. Instagram is optional and covers only business and creator accounts; see the [Instagram provider](https://github.com/osint-services/profile_search/blob/main/docs/instagram-provider.md). URLs on sites without a provider return 400, a provider without credentials returns 503, and `/focus/readyz` returns 200 while at least one provider is configured.
 
 `/search/tweets?city=&distance=` remains a deprecated compatibility alias until the next major Social Mapping release.
 
