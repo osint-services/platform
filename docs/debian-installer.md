@@ -15,11 +15,11 @@ Compose v5 support starts with platform v1.2.1. Installations using v1.2.0 requi
 
 1. From [the latest Platform release](https://github.com/osint-services/platform/releases/latest), download the `whoisit_<version>_amd64.deb` and its `.sha256` file. Run these commands from the download directory and substitute the published version.
    ```sh
-   sha256sum -c whoisit_1.2.6_amd64.deb.sha256
-   sudo apt install ./whoisit_1.2.6_amd64.deb
+   sha256sum -c whoisit_1.2.7_amd64.deb.sha256
+   sudo apt install ./whoisit_1.2.7_amd64.deb
    ```
 2. Open **whoisit** from the application menu or run `whoisit`. Whoisit checks Docker, verifies the bundled image identities, and starts the Compose project. It reloads the packaged images when a required image is missing or an existing release tag points at another build. The first launch can take a few minutes while Docker loads the images. When the gateway and backend services respond, Whoisit shows **Services online**. If startup fails, the app displays the issue and a **Retry** button. For Docker permission errors, see [Docker is running but Whoisit cannot connect](#docker-is-running-but-whoisit-cannot-connect).
-3. To use live X or Twilio results, enter credentials in **Integrations**. For Twilio, set the per-attempt cost and daily budget in the settings file below. Imported datasets and dataset-backed maps work without these credentials. The backend continues running when you close Whoisit.
+3. To use live X, Instagram or Twilio results, enter credentials in **Integrations**. For Twilio, set the per-attempt cost and daily budget in the settings file below. Imported datasets and dataset-backed maps work without these credentials. The backend continues running when you close Whoisit.
 
 The gateway binds to IPv4 loopback. Startup health checks use `http://127.0.0.1:80`. Whoisit sends authenticated requests over TLS on a separate loopback port and verifies the gateway certificate. The v1.2.6 installer checks verified hybrid TLS 1.3 on that connection. [Quantum Horizon pilot](quantum-horizon.md)
 
@@ -61,7 +61,7 @@ From the platform root, check out the intended release commit and initialize its
 
 ```sh
 git submodule update --init --recursive
-scripts/make-debian-installer.sh 1.2.6 dist
+scripts/make-debian-installer.sh 1.2.7 dist
 ```
 
 The platform **Debian installer** workflow builds and smoke-tests an artifact for installer-related pull requests. A manual run also produces a test artifact. To publish, add a new version heading to the changelog and merge it to `main`, or push a new platform version tag. The workflow publishes the package and checksum after the installer checks pass. Use the Platform release for changes to the unified installer, including desktop and backend changes after their submodule pins are updated. Documentation and CI maintenance alone can ship on `main`. Use a new version for every published installer so Docker image references and Debian package versions advance together.
