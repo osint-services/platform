@@ -151,7 +151,9 @@ jobs:
         working-directory: whoisit
         run: |
           mkdir -p "$RUNNER_TEMP/security"
-          npm audit --include=dev --audit-level=high --json > "$RUNNER_TEMP/security/whoisit.npm.json"
+          # Fails on any high or critical advisory that is not in whoisit/audit-allowlist.json
+          # (each entry has a reason and an expiry date), and on an expired entry.
+          node scripts/audit-gate.cjs --json-out "$RUNNER_TEMP/security/whoisit.npm.json"
       - name: Audit the standalone Social Mapping lockfile
         if: ${{ !cancelled() }}
         working-directory: social_mapping
