@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- Gate the Whoisit dependency audit in the installer workflow on an allowlist with reasons and expiry dates. It allows four high advisories in build tooling that have no fix yet until 2027-03-31 and fails on any other high or critical advisory.
+- Update `tar` and `ws` in Whoisit's build tooling and `parse5` in the Social Mapping client's test tooling to patched versions.
 ## [1.2.7]
 
 - Look up profiles through the [social profile provider contract](https://github.com/osint-services/profile_search/blob/main/docs/provider-contract.md). X lookups keep their fields and add `platform` and `profile_url`.
