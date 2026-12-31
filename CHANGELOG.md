@@ -4,10 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.2.7]
+
 - Look up profiles through the [social profile provider contract](https://github.com/osint-services/profile_search/blob/main/docs/provider-contract.md). X lookups keep their fields and add `platform` and `profile_url`.
 - Add optional Instagram lookups for public business and creator accounts through Instagram Graph API business discovery. Set `INSTAGRAM_ACCESS_TOKEN` and `INSTAGRAM_BUSINESS_ACCOUNT_ID` in `.env` or from Whoisit Integrations. Without them, everything else works as before.
 - Set the optional `INSTAGRAM_APP_SECRET`, in `.env` or from Whoisit Integrations, to sign Instagram requests with `appsecret_proof`. It is required if the Meta app has "Require App Secret" turned on.
 - Whoisit shows each profile's own platform, offers **Inspect profile** only for sites a configured provider serves, filters profile searches by platform, and reports each profile provider in Integrations.
+- Whoisit names imported profiles without a platform label after their platform instead of "Imported", shows the X API credits note only on X results, and lines up panel grids that were shifted right on every page.
 - Behavior changes:
   - `/focus` returns 400 for URLs on sites without a provider. Before, it looked the username up on X.
   - `/focus` returns 404 for an X username that does not exist. Before, it returned an empty object.
